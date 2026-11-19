@@ -65,10 +65,11 @@ python3 tools/prepare_python_runtime.py upload --out <work>             # token 
 - Deleting an upload only on the user's explicit request, by exact path.
 
 ## 5. Consumers
-- VDK deps JSON entry (module `deps/python`, `branch_or_tag: release`, `unzip: true`, `ios`/`android_*`
-  `none`): template in `docs/USAGE.md` section 1. Check with
-  `BUILD_OS=<macos|linux64_Ubuntu_22.04|win64_vs2019> python3 ~/prog/git-scripts/nr_checkout_deps/nr_co_deps.py -o python <json>`
-  in a scratch folder. Do not edit VDK's JSON files unless asked.
+- The runtime is nrPyCpp's dependency, not the applications': `lib/deps.json` (module `deps/python`,
+  `branch_or_tag: release`, `unzip: true`, `ios`/`android_*` `none`) is shipped in the nrPyCpp package, and an
+  application (VDK) lists only nrPyCpp with `"depsfile": "nrpycpp/deps.json"` (`docs/USAGE.md` section 1). Check with
+  `BUILD_OS=<macos|linux64_Ubuntu_22.04|win64_vs2019> python3 ~/prog/git-scripts/nr_checkout_deps/nr_co_deps.py deps.json`
+  in a scratch folder (unpacks into `python-bin/<platform>/python`). Do not edit VDK's JSON files unless asked.
 - nrPyCpp itself is published separately under `libs/nrpycpp` (not by this skill).
 
 ## 6. Building nrPyCpp

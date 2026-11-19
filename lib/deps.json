@@ -1,0 +1,21 @@
+{
+  "deps": [
+    {
+      "name": "python",
+      "rel_dest_dir": "python-bin",
+      "proto": "artifact",
+      "url": "https://nrreleases.jfrog.io/nrreleases/bblocks",
+      "module": "deps/python",
+      "branch_or_tag": "release",
+      "version": {
+        "default": "3.13.18",
+        "ios": "none",
+        "android_arm64": "none",
+        "android_x86_64": "none",
+        "android_arm7": "none"
+      },
+      "runtime_dep": "true",
+      "unzip": "true"
+    }
+  ]
+}

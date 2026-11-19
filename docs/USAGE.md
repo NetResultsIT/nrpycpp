@@ -21,37 +21,42 @@ Contents:
 
 ## 1. Adding it to an application
 
-You need two packages, both on artifactory (repo `bblocks`):
+Two packages are needed, both on artifactory (repo `bblocks`), but an application lists only the first:
 
 | package | module | contents |
 |---|---|---|
-| nrPyCpp | `libs/nrpycpp` | `libnrPyCpp` and its headers |
+| nrPyCpp | `libs/nrpycpp` | `libnrPyCpp`, its headers and `deps.json` |
 | Python runtime | `deps/python` | one `python/` folder: CPython 3.13 shared library, standard library, headers |
 
-With `nr_co_deps` (VDK `deps_qt6.json` / `deps_release_qt6.json`), the python runtime is an entry like:
+The Python runtime is a dependency of nrPyCpp, not of the application: `lib/deps.json` names it (version
+3.13.18) and the package ships that file. With `nr_co_deps` the application's entry for nrPyCpp points to it
+with `depsfile`, and `nr_co_deps` downloads the runtime dependencies listed there:
 
 ```json
 {
-  "name": "python",
-  "rel_dest_dir": "deps/python-bin",
+  "name": "nrpycpp",
+  "rel_dest_dir": "deps/libnrpycpp-bin",
   "proto": "artifact",
   "url": "https://nrreleases.jfrog.io/nrreleases/bblocks",
-  "module": "deps/python",
-  "branch_or_tag": "release",
+  "module": "libs/nrpycpp",
+  "branch_or_tag": "master",
   "version": {
-    "default": "3.13.18",
+    "default": "2.0.x",
     "ios": "none",
     "android_arm64": "none",
     "android_x86_64": "none",
     "android_arm7": "none"
   },
   "runtime_dep": "true",
-  "unzip": "true"
+  "unzip": "true",
+  "depsfile": "nrpycpp/deps.json"
 }
 ```
 
-`nr_co_deps` unpacks it into `deps/python-bin/<platform>/python/` (verified for `macos`,
-`linux64_Ubuntu_22.04` and `win64_vs2019`).
+The runtime then lands in `deps/libnrpycpp-bin/<platform>/nrpycpp/python-bin/<platform>/python/` (the folder of
+`deps.json` + its `rel_dest_dir`). `lib/deps.json` itself unpacks into `python-bin/<platform>/python/` for
+`macos`, `linux64_Ubuntu_22.04` and `win64_vs2019` (verified); the path through `depsfile` is not verified yet,
+since no published nrPyCpp package contains `deps.json`.
 
 The application links nrPyCpp only (nrPyCpp links python). In the application `.pro`:
 

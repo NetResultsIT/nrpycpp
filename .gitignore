@@ -41,4 +41,5 @@ release/
 # qt shadow build folders
 build-*/
 
-
+# python runtime fetched with lib/deps.json
+lib/python-bin/
