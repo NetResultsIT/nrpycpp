@@ -254,8 +254,12 @@ The doc comments of the wrapper are taken from `pyrunner.cpp`. `nrPyCppConfig.h`
 
 ## 6. CI
 
-- Fetch the `deps/python` package of the platform, unpack it and export `NRPYCPP_PYTHON_ROOT` (this
-  overrides any `depspath.pri`, so `depspath.pri.teamcity` is not needed with it).
+- Fetch the python runtime with `lib/deps.json` and export `NRPYCPP_PYTHON_ROOT` (this overrides any
+  `depspath.pri`, so `depspath.pri.teamcity` is not needed with it). From `lib/`:
+  `BUILD_OS=<macos|linux64_Ubuntu_22.04|win64_vs2019> python3 git-scripts/nr_checkout_deps/nr_co_deps.py deps.json`,
+  then `NRPYCPP_PYTHON_ROOT=$PWD/python-bin/<platform>/python`.
+- Ship `lib/deps.json` in the package (the step "copy deps.json to last_build"): applications get the python
+  runtime through it ([USAGE.md section 1](USAGE.md#1-adding-it-to-an-application)).
 - Build and test with `tests/run_tests.sh` / `tests\run_tests.ps1`, then package `lib/last_build` as before.
 - Run `wrappergen --check` and the tools unit tests.
 
@@ -267,6 +271,6 @@ The doc comments of the wrapper are taken from `pyrunner.cpp`. `nrPyCppConfig.h`
    version; a new minor, e.g. 3.14: also update `NRPYCPP_PYTHON_VERSION`/`PYTHON_VERSION` defaults in
    `lib/nrPyCpp.pro`, the docs, and tell the users to recreate their virtual environments).
 2. Prepare the three packages, run the tests on the three platforms against them.
-3. Publish them, then bump the `deps/python` version in the VDK deps JSON files and rebuild nrPyCpp
+3. Publish them, then bump the `deps/python` version in `lib/deps.json` and rebuild and publish nrPyCpp
    (the python shared library name contains the minor version: an application must ship the libpython
    nrPyCpp was built against).
