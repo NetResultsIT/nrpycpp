@@ -2,7 +2,7 @@
 
 nrPyCpp is a Qt 6 C++17 library that embeds CPython 3.13 so that C++ code can call Python functions
 (`PyRunnerQt`). It is built with qmake (`lib/nrPyCpp.pro`) for macOS, Linux and Windows, and it is public on
-GitHub. VDK links it. Changes go to `master` of the public repository through pull requests; the repository also
+GitHub. Applications of the company link it (they are not named in this public repository). Changes go to `master` of the public repository through pull requests; the repository also
 has the branches `release`, `release-1.x` and `v1.x` (their purpose is not verified).
 
 ## 1. Other people and agents work here too

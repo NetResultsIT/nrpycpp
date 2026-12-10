@@ -42,14 +42,14 @@ of `uv`) publishes relocatable CPython builds for every platform, with headers a
 `SHA256SUMS` file per release. We use the `install_only_stripped` archives, prune them and republish them
 on artifactory, so that builds never depend on github or on a python installed on the machine.
 
-| platform key | upstream archive(s) | artifactory path (repo `bblocks`) | size |
+| platform key | upstream archive(s) | path on artifactory | size |
 |---|---|---|---|
 | `macos` | `aarch64-apple-darwin` + `x86_64-apple-darwin`, merged into universal binaries | `deps/python/release/<ver>/macos/python-<ver>-macos.tgz` | 17 MB (45 MB unpacked) |
 | `linux64_Ubuntu_22.04` | `x86_64-unknown-linux-gnu` (glibc >= 2.17) | `deps/python/release/<ver>/linux64/python-<ver>-linux64_Ubuntu_22.04.tgz` | 13 MB (42 MB) |
 | `win64_vs2019` | `x86_64-pc-windows-msvc` | `deps/python/release/<ver>/win64/python-<ver>-win64_vs2019.zip` | 10 MB (31 MB) |
 
 Sizes are for 3.13.18. The Windows build is made with a newer MSVC than VS2019, which does not matter
-for a C library using the `vcruntime140` runtime; the `vs2019` suffix is there because VDK's `nr_co_deps`
+for a C library using the `vcruntime140` runtime; the `vs2019` suffix is there because `nr_co_deps`
 selects the Windows packages by it. There is no debug package: debug builds of nrPyCpp link the release
 python (see the troubleshooting table in [USAGE.md](USAGE.md#9-troubleshooting)).
 
@@ -120,8 +120,12 @@ python3 tools/prepare_python_runtime.py upload --out build/python --dry-run   # 
 python3 tools/prepare_python_runtime.py upload --out build/python
 ```
 
-- Credentials: `--dry-run` reads with `~/.nr/artifactory_api_key`; the upload needs the token with write
-  rights in `~/.nr/arti_adm_token.txt` (sent as `Authorization: Bearer`).
+- Server and credentials: `--server` (the Artifactory base URL) and `--repo` (the repository); `--dry-run`
+  reads with the read-only API key in the file `--key-file`, the upload needs a token with write rights in the
+  file `--token-file` (sent as `Authorization: Bearer`). Each option defaults to an environment variable:
+  `NRPYCPP_UPLOAD_SERVER`, `NRPYCPP_UPLOAD_REPO`, `NRPYCPP_UPLOAD_KEY_FILE`, `NRPYCPP_UPLOAD_TOKEN_FILE`.
+  Set them outside the repository (this repository is public: no server name or file name of the
+  credentials in it); without them the script stops before any request.
 - For every file under `<out>/upload` it first queries `api/storage`: a free path is uploaded with its
   `X-Checksum-Sha1` and verified afterwards (size and sha1); an identical file already there is skipped;
   **a different file already there stops the upload**. Prepare a `--revision` instead of overwriting:
@@ -133,8 +137,8 @@ python3 tools/prepare_python_runtime.py upload --out build/python
 `nr_co_deps` (see the JSON entry in [USAGE.md](USAGE.md#1-adding-it-to-an-application)) or by hand:
 
 ```sh
-curl -H "X-JFrog-Art-Api: $(cat ~/.nr/artifactory_api_key)" -O \
-  https://nrreleases.jfrog.io/artifactory/bblocks/deps/python/release/3.13.18/macos/python-3.13.18-macos.tgz
+curl -H "X-JFrog-Art-Api: $(cat "$NRPYCPP_UPLOAD_KEY_FILE")" -O \
+  "$NRPYCPP_UPLOAD_SERVER/$NRPYCPP_UPLOAD_REPO/deps/python/release/3.13.18/macos/python-3.13.18-macos.tgz"
 tar xzf python-3.13.18-macos.tgz            # creates python/
 ```
 

@@ -32,7 +32,7 @@
  *      Contents/Resources, on linux also in ../lib)
  *   4. the runtime the library was built against (development builds only)
  *
- * The virtual environment (created by the user with the same python X.Y, e.g. "uv venv -p 3.13 ~/vdkpy")
+ * The virtual environment (created by the user with the same python X.Y, e.g. "uv venv -p 3.13 ~/nrpycpp-venv")
  * is optional, its site-packages are added to the search path: setVirtualEnv(), or NRPYCPP_VENV.
  */
 namespace NrPyCpp {

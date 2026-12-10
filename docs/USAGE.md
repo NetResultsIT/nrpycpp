@@ -21,7 +21,7 @@ Contents:
 
 ## 1. Adding it to an application
 
-Two packages are needed, both on artifactory (repo `bblocks`), but an application lists only the first:
+Two packages are needed, both on artifactory, but an application lists only the first:
 
 | package | module | contents |
 |---|---|---|
@@ -37,7 +37,7 @@ with `depsfile`, and `nr_co_deps` downloads the runtime dependencies listed ther
   "name": "nrpycpp",
   "rel_dest_dir": "deps/libnrpycpp-bin",
   "proto": "artifact",
-  "url": "https://nrreleases.jfrog.io/nrreleases/bblocks",
+  "url": "https://<artifactory server>/<repository>",
   "module": "libs/nrpycpp",
   "branch_or_tag": "master",
   "version": {
@@ -336,7 +336,7 @@ runner also detaches it.
 Scripts used `callbackHandler.send_message(...)` (with a ctypes or PySide module and the runner id passed
 by the C++ code): use `nrpycpp.send_message("...")` instead, there is no id to pass around. The C++ side,
 `PyCallBackIface` and `setCallbackHandler()`, is unchanged; `runnerId()` replaces `getRunnerId()`.
-Calling C++ (VDK) objects from Python, which the PySide/shiboken work aimed at, is not supported and
+Calling the application's C++ objects from Python, which the PySide/shiboken work aimed at, is not supported and
 not planned: scripts talk back only with text (`send_message()`, output, exceptions).
 
 ### Example
@@ -393,15 +393,15 @@ Packages are installed by the user in a virtual environment created with **the s
 (3.13)**, then given to nrPyCpp:
 
 ```sh
-uv venv --python 3.13 ~/vdk-python              # or: python3.13 -m venv ~/vdk-python
-uv pip install --python ~/vdk-python scapy construct crcmod
+uv venv --python 3.13 ~/nrpycpp-venv            # or: python3.13 -m venv ~/nrpycpp-venv
+uv pip install --python ~/nrpycpp-venv scapy construct crcmod
 ```
 
 ```cpp
-NrPyCpp::setVirtualEnv(QDir::homePath() + "/vdk-python");    // before the first runner
+NrPyCpp::setVirtualEnv(QDir::homePath() + "/nrpycpp-venv");  // before the first runner
 ```
 
-or `NRPYCPP_VENV=~/vdk-python`. Its `site-packages` is added with `site.addsitedir()`, so `.pth` files
+or `NRPYCPP_VENV=~/nrpycpp-venv`. Its `site-packages` is added with `site.addsitedir()`, so `.pth` files
 work. The version is read from the venv's `pyvenv.cfg`: a venv made for another `X.Y` is ignored with a
 warning, because its compiled packages would not load. Packages with C extensions need wheels for
 `cp313` (not the free-threaded `cp313t`). Any CPython 3.13 can create the venv: it does not have to be

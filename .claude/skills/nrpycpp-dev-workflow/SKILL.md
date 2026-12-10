@@ -31,7 +31,7 @@ that the lead can verify alone does not need a worker.
 
 ## 3. Phase 2, gate (lead)
 The list is in `AGENTS.md` section 2. When the plan touches it, present what changes, why, the consumers affected
-(VDK; the applications that link the library), the version you would set and the tests, and wait. For a third-party
+(the applications that link the library), the version you would set and the tests, and wait. For a third-party
 component also state its name, version, license and where its license text will live; the user confirms the
 license fits the company policy.
 
