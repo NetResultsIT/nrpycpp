@@ -58,7 +58,8 @@ Unpack each package and run the suite against it: `NRPYCPP_PYTHON_ROOT=<dir>/pyt
 python3 tools/prepare_python_runtime.py upload --out <work> --dry-run   # reads the key, uploads nothing
 python3 tools/prepare_python_runtime.py upload --out <work>             # needs the token with write rights
 ```
-- Repo `bblocks` of the package server; key and token files are named in `docs/BUILDING.md` section 2. Never print the token.
+- Server, repository, key and token files: options of `upload`, or their environment variables (`docs/BUILDING.md`
+  section 2); their values are never written into the repository. Never print the token.
 - The script GETs `api/storage` for each path: free: PUT with `X-Checksum-Sha1`, then verify size and sha1;
   identical: skip; different: stop. **Never overwrite a published path**: rebuild with `--revision <n>`
   (file `python-<ver>-<platform>-<n>`; `nr_co_deps` takes the newest upload in the version folder).
@@ -68,9 +69,9 @@ python3 tools/prepare_python_runtime.py upload --out <work>             # needs 
 ## 5. Consumers
 - The runtime is nrPyCpp's dependency, not the applications': `lib/deps.json` (module `deps/python`,
   `branch_or_tag: release`, `unzip: true`, `ios`/`android_*` `none`) is shipped in the nrPyCpp package, and an
-  application (VDK) lists only nrPyCpp with `"depsfile": "nrpycpp/deps.json"` (`docs/USAGE.md` section 1). Check with
+  application lists only nrPyCpp with `"depsfile": "nrpycpp/deps.json"` (`docs/USAGE.md` section 1). Check with
   `BUILD_OS=<macos|linux64_Ubuntu_22.04|win64_vs2019> python3 $NR_SCRIPTS/nr_checkout_deps/nr_co_deps.py deps.json`
-  in a scratch folder (unpacks into `python-bin/<platform>/python`). Do not edit VDK's JSON files unless asked.
+  in a scratch folder (unpacks into `python-bin/<platform>/python`). Do not edit an application's JSON files unless asked.
 - nrPyCpp itself is published separately under `libs/nrpycpp` (not by this skill).
 
 ## 6. Building nrPyCpp

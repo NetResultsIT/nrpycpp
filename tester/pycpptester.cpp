@@ -14,9 +14,6 @@ PyCppTester::PyCppTester(QString i_pythonscriptfullpath, QObject *parent)
 {
 
     QStringList dependencies;
-//    dependencies.append("/home/aru/Projects/PyQAC/Dependency/");
-//    dependencies.append("/home/aru/Projects/PyQAC/Dependency2/");
-    //dependencies.apPypend("/home/aru/Projects/PyQAC/PyDependencyImporter/");
 
     qDebug() << "Executing Python script:" << m_pyscriptPath;
     m_pPyRunner = new PyRunnerQt(m_pyscriptPath, dependencies);

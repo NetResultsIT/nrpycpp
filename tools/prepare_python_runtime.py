@@ -2,11 +2,11 @@
 """Prepare (and publish) the CPython runtime embedded by nrPyCpp.
 
 The runtime comes from python-build-standalone (https://github.com/astral-sh/python-build-standalone),
-relocatable CPython builds with headers and libraries. For each VDK platform this script downloads the
+relocatable CPython builds with headers and libraries. For each platform this script downloads the
 "install_only_stripped" archive, verifies it against the release SHA256SUMS, prunes what an embedded,
-headless interpreter does not need and packages it with the VDK dependencies conventions:
+headless interpreter does not need and packages it with the conventions of the dependency packages:
 
-  platform               upstream target(s)                          artifactory path (repo bblocks)
+  platform               upstream target(s)                          path on the Artifactory server
   macos                  aarch64-apple-darwin + x86_64-apple-darwin  deps/python/release/<ver>/macos/python-<ver>-macos.tgz
                          (merged into universal binaries)
   linux64_Ubuntu_22.04   x86_64-unknown-linux-gnu (glibc >= 2.17)    deps/python/release/<ver>/linux64/python-<ver>-linux64_Ubuntu_22.04.tgz
@@ -17,7 +17,7 @@ libraries on windows) and NRPYCPP_PYTHON.json, which records where it comes from
 
 Commands:
   prepare   download, verify, prune, package       (into <out>/upload/deps/python/...)
-  upload    publish <out>/upload on artifactory    (never overwrites, needs ~/.nr/arti_adm_token.txt)
+  upload    publish <out>/upload on Artifactory    (never overwrites; server, repository and key files: --help)
 
 Examples:
   tools/prepare_python_runtime.py prepare --platform macos --out build/python            # latest 3.13.x
@@ -43,11 +43,14 @@ import zipfile
 GITHUB_API = "https://api.github.com/repos/astral-sh/python-build-standalone/releases"
 DOWNLOAD_URL = "https://github.com/astral-sh/python-build-standalone/releases/download/{release}/{name}"
 FLAVOR = "install_only_stripped"
-ARTIFACTORY = "https://nrreleases.jfrog.io/artifactory"
-REPO = "bblocks"
 MODULE = "deps/python"
-TOKEN_FILE = os.path.expanduser("~/.nr/arti_adm_token.txt")       # upload rights (Bearer)
-READ_KEY_FILE = os.path.expanduser("~/.nr/artifactory_api_key")  # read only, enough for --dry-run
+# the package server of upload: each setting is an option, else this environment variable
+UPLOAD_SETTINGS = {
+    "server": "NRPYCPP_UPLOAD_SERVER",          # Artifactory base URL, e.g. https://<host>/artifactory
+    "repo": "NRPYCPP_UPLOAD_REPO",              # repository on the server
+    "token_file": "NRPYCPP_UPLOAD_TOKEN_FILE",  # file with a token with upload rights (sent as Bearer)
+    "key_file": "NRPYCPP_UPLOAD_KEY_FILE",      # file with a read-only API key, enough for --dry-run
+}
 
 PLATFORMS = {
     "macos": {"targets": ["aarch64-apple-darwin", "x86_64-apple-darwin"], "folder": "macos", "ext": "tgz"},
@@ -355,6 +358,19 @@ def http(method, url, auth, data=None, headers=None):
         return e.code, e.read()
 
 
+def upload_settings(args):
+    """The server settings of upload: the option, else its environment variable; fatal when one that is needed is
+    missing (the token file for an upload, the key file for --dry-run)."""
+    needed = ["server", "repo", "key_file" if args.dry_run else "token_file"]
+    settings = {}
+    for name, env in UPLOAD_SETTINGS.items():
+        value = getattr(args, name, None) or os.environ.get(env)
+        if not value and name in needed:
+            fail("--{} not given and {} not set".format(name.replace("_", "-"), env))
+        settings[name] = os.path.expanduser(value) if value and name.endswith("_file") else value
+    return settings
+
+
 def upload(args):
     base = os.path.join(os.path.abspath(args.out), "upload")
     files = []
@@ -362,7 +378,9 @@ def upload(args):
         files += [os.path.join(dirpath, n) for n in names if not n.startswith(".")]
     if not files:
         fail("nothing to upload in " + base)
-    key_file = READ_KEY_FILE if args.dry_run else TOKEN_FILE
+    settings = upload_settings(args)
+    server, repo = settings["server"].rstrip("/"), settings["repo"]
+    key_file = settings["key_file"] if args.dry_run else settings["token_file"]
     if not os.path.isfile(key_file):
         fail("{} not found: the packages are in {}".format(key_file, base))
     with open(key_file) as f:
@@ -371,7 +389,7 @@ def upload(args):
     for path in sorted(files):
         rel = os.path.relpath(path, base).replace(os.sep, "/")
         sha1 = file_digest(path, "sha1")
-        status, body = http("GET", "{}/api/storage/{}/{}".format(ARTIFACTORY, REPO, rel), auth)
+        status, body = http("GET", "{}/api/storage/{}/{}".format(server, repo, rel), auth)
         if status == 200:
             if json.loads(body).get("checksums", {}).get("sha1") == sha1:
                 log("already published (same sha1): " + rel)
@@ -383,15 +401,15 @@ def upload(args):
             log("would upload {} ({} bytes, sha1 {})".format(rel, os.path.getsize(path), sha1))
             continue
         with open(path, "rb") as f:
-            status, body = http("PUT", "{}/{}/{}".format(ARTIFACTORY, REPO, rel), auth, f.read(),
+            status, body = http("PUT", "{}/{}/{}".format(server, repo, rel), auth, f.read(),
                                 {"X-Checksum-Sha1": sha1, "Content-Type": "application/octet-stream"})
         if status != 201:
             fail("upload of {} failed: HTTP {} {}".format(rel, status, body[:200]))
-        status, body = http("GET", "{}/api/storage/{}/{}".format(ARTIFACTORY, REPO, rel), auth)
+        status, body = http("GET", "{}/api/storage/{}/{}".format(server, repo, rel), auth)
         info = json.loads(body) if status == 200 else {}
         if info.get("checksums", {}).get("sha1") != sha1 or int(info.get("size", -1)) != os.path.getsize(path):
             fail("verification of {} failed".format(rel))
-        log("uploaded and verified: {}/{}/{}".format(ARTIFACTORY, REPO, rel))
+        log("uploaded and verified: {}/{}/{}".format(server, repo, rel))
 
 
 def main():
@@ -403,8 +421,10 @@ def main():
     p.add_argument("--release", help="python-build-standalone release tag, e.g. 20261026 (default: latest)")
     p.add_argument("--revision", type=int, help="package revision, appended as -<n> (for a rebuild of a published version)")
     p.add_argument("--out", required=True, help="work directory")
-    u = sub.add_parser("upload", help="publish the prepared packages on artifactory (never overwrites)")
+    u = sub.add_parser("upload", help="publish the prepared packages on the Artifactory server (never overwrites)")
     u.add_argument("--out", required=True, help="the work directory given to prepare")
+    for name, env in UPLOAD_SETTINGS.items():
+        u.add_argument("--" + name.replace("_", "-"), help="default: ${}".format(env))
     u.add_argument("--dry-run", action="store_true", help="only check the paths and list what would be uploaded")
     args = ap.parse_args()
     if args.command == "prepare":

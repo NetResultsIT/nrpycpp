@@ -1,6 +1,6 @@
 # nrPyCpp
 
-A small Qt library to call Python functions from C++. It was written for VDK, so that packet parsers,
+A small Qt library to call Python functions from C++. It was written so that packet parsers,
 codecs and similar pieces can be prototyped in Python and called from the C++ code without rebuilding it.
 
 ```cpp

@@ -1,4 +1,4 @@
-"""Tests for tools/prepare_python_runtime.py (offline: network and artifactory calls are mocked).
+"""Tests for tools/prepare_python_runtime.py (offline: the network and package server calls are mocked).
 
 Run from the repository root:  python3 -m unittest discover -s tests/tools -v
 """
@@ -184,19 +184,49 @@ class UploadTest(unittest.TestCase):
         self.rel = "deps/python/release/3.13.18/win64/python-3.13.18-win64_vs2019.zip"
         touch(os.path.join(self.out, "upload", self.rel), b"package")
         self.sha1 = prt.file_digest(os.path.join(self.out, "upload", self.rel), "sha1")
-        key = os.path.join(self.out, "key.txt")
-        touch(key, b"secret\n")
-        self.patches = [mock.patch.object(prt, "TOKEN_FILE", key), mock.patch.object(prt, "READ_KEY_FILE", key)]
-        for p in self.patches:
-            p.start()
+        self.key = os.path.join(self.out, "key.txt")
+        touch(self.key, b"secret\n")
+        self.server = "https://packages.example.com/artifactory"
+        # the settings come from the options or from these variables: none of the user's may leak into the tests
+        self.env = mock.patch.dict(os.environ, {}, clear=False)
+        self.env.start()
+        for name in ("NRPYCPP_UPLOAD_SERVER", "NRPYCPP_UPLOAD_REPO", "NRPYCPP_UPLOAD_TOKEN_FILE",
+                     "NRPYCPP_UPLOAD_KEY_FILE"):
+            os.environ.pop(name, None)
 
     def tearDown(self):
-        for p in self.patches:
-            p.stop()
+        self.env.stop()
         self.tmp.cleanup()
 
-    def args(self, dry_run=False):
-        return mock.Mock(out=self.out, dry_run=dry_run)
+    def args(self, dry_run=False, **kw):
+        settings = dict(out=self.out, dry_run=dry_run, server=self.server, repo="repo1", token_file=self.key,
+                        key_file=self.key)
+        settings.update(kw)
+        return mock.Mock(**settings)
+
+    def test_missing_setting_is_fatal_before_any_request(self):
+        for missing in ("server", "repo", "token_file"):
+            with self.subTest(missing=missing):
+                with mock.patch.object(prt, "http") as http:
+                    with self.assertRaises(SystemExit):
+                        prt.upload(self.args(**{missing: None}))
+                    http.assert_not_called()
+        with mock.patch.object(prt, "http") as http:
+            with self.assertRaises(SystemExit):
+                prt.upload(self.args(dry_run=True, key_file=None))
+            http.assert_not_called()
+
+    def test_settings_come_from_the_environment(self):
+        urls = []
+
+        def http(method, url, auth, data=None, headers=None):
+            urls.append(url)
+            return 404, b""
+        os.environ.update(NRPYCPP_UPLOAD_SERVER="https://env.example.com/artifactory/", NRPYCPP_UPLOAD_REPO="envrepo",
+                          NRPYCPP_UPLOAD_KEY_FILE=self.key)
+        with mock.patch.object(prt, "http", side_effect=http):
+            prt.upload(self.args(dry_run=True, server=None, repo=None, key_file=None))
+        self.assertEqual(urls, ["https://env.example.com/artifactory/api/storage/envrepo/" + self.rel])
 
     def test_existing_path_with_other_content_is_never_overwritten(self):
         calls = []
@@ -244,7 +274,7 @@ class UploadTest(unittest.TestCase):
             return 200, json.dumps({"checksums": {"sha1": self.sha1}, "size": "7"}).encode()
         with mock.patch.object(prt, "http", side_effect=http):
             prt.upload(self.args())
-        self.assertTrue(sent["url"].endswith("/bblocks/" + self.rel))
+        self.assertEqual(sent["url"], self.server + "/repo1/" + self.rel)
         self.assertEqual(sent["auth"], {"Authorization": "Bearer secret"})
         self.assertEqual(sent["headers"]["X-Checksum-Sha1"], self.sha1)
         self.assertEqual(sent["data"], b"package")
